@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dillu Man: The Haunted House</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10120f;color:#f4f1e9;font:16px system-ui,sans-serif;display:flex;justify-content:center;padding:18px}.game{width:min(100%,620px);background:#1b1d18;border:1px solid #5a5c50;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0009}h1{font-size:clamp(24px,6vw,38px);color:#e33;margin:4px 0;text-align:center;text-shadow:0 2px #500}.sub{text-align:center;color:#bbb;font-size:13px;margin-bottom:14px}.stats{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:13px;margin:10px 0}canvas{display:block;width:100%;height:auto;max-width:480px;margin:auto;background:#171b16;border:2px solid #777;border-radius:8px;image-rendering:pixelated}.help{text-align:center;color:#bbb;font-size:12px;margin:10px 0}.controls{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap}.pad{display:grid;grid-template-columns:repeat(3,48px);gap:5px}.pad span{display:block}.button{background:#383b32;color:white;border:1px solid #858779;border-radius:8px;padding:11px 14px;font-weight:700;cursor:pointer}.button:active{background:#922d2d}.actions{display:flex;flex-direction:column;gap:8px}.restart{display:block;width:100%;margin-top:14px;background:#762020}.msg{text-align:center;min-height:42px;color:#eee;font-size:14px;margin:12px 0 2px}
+</style>
+</head><body><main class="game">
+<h1>DILLU MAN</h1><div class="sub">THE HAUNTED HOUSE · V1.1</div>
+<div class="stats"><span id="day">DAY 1 / 5</span><span id="keys">KEYS 0 / 3</span><span id="state">ESCAPE!</span></div>
+<canvas id="screen" width="480" height="480" aria-label="Top-down haunted house game"></canvas>
+<div class="help">Move with WASD or arrow keys. Find all 3 keys, then reach the green exit. Press H to hide.</div>
+<div class="controls"><div class="pad"><span></span><button class="button" data-m="0,-1">▲</button><span></span><button class="button" data-m="-1,0">◀</button><button class="button" data-m="0,1">▼</button><button class="button" data-m="1,0">▶</button></div><div class="actions"><button class="button" id="hide">HIDE / UNHIDE</button><button class="button" id="interact">INTERACT</button></div></div>
+<button class="button restart" id="restart">START / RESTART</button><p class="msg" id="message">Find 3 keys and escape Dillu Man. Good luck!</p>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d');
+const map=["############","#P...#.....#","#.#..#.#...#","#.#....#...#","#...##.....#","##....#....#","#.....#.#..#","#..#.......#","#..#..##...#","#.........E#","#..........#","############"];
+const walls=new Set();map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='#')walls.add(x+','+y)}));
+let player,enemy,keys,hidden,playing,won,steps;
+const $=id=>document.getElementById(id);
+function update(){ $('day').textContent='DAY '+Math.min(5,1+Math.floor(steps/8))+' / 5';$('keys').textContent='KEYS '+(3-keys.length)+' / 3';$('state').textContent=hidden?'HIDDEN':playing?'ESCAPE!':'FINISHED'; }
+function draw(){ctx.fillStyle='#171b16';ctx.fillRect(0,0,480,480);for(let y=0;y<12;y++)for(let x=0;x<12;x++){ctx.fillStyle=walls.has(x+','+y)?'#55564a':'#292e26';ctx.fillRect(x*40,y*40,39,39);ctx.strokeStyle='#414338';ctx.strokeRect(x*40,y*40,39,39)}ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='27px serif';keys.forEach(([x,y])=>ctx.fillText('🔑',x*40+20,y*40+20));ctx.fillText('🚪',380,380);if(!hidden)ctx.fillText('👨🏿‍🦱',enemy.x*40+20,enemy.y*40+20);ctx.fillText('🧍',player.x*40+20,player.y*40+20);if(!playing){ctx.fillStyle='#000c';ctx.fillRect(0,0,480,480);ctx.fillStyle='white';ctx.font='bold 24px system-ui';ctx.fillText(won?'YOU ESCAPED!':'DILLU MAN CAUGHT YOU!',240,220);ctx.font='16px system-ui';ctx.fillText('Press START / RESTART to play again',240,260)}}
+function finish(success){playing=false;won=success;$('message').textContent=success?'You escaped! Congratulations!':'Dillu Man caught you! Try again.';draw();update()}
+function enemyTurn(){let dx=player.x-enemy.x,dy=player.y-enemy.y;let choices=Math.abs(dx)>Math.abs(dy)?[[Math.sign(dx),0],[0,Math.sign(dy)]]:[[0,Math.sign(dy)],[Math.sign(dx),0]];choices.push([0,0]);for(const [a,b] of choices){if(!walls.has((enemy.x+a)+','+(enemy.y+b))){enemy.x+=a;enemy.y+=b;break}}if(!hidden&&enemy.x===player.x&&enemy.y===player.y)finish(false)}
+function move(dx,dy){if(!playing||hidden)return;const x=player.x+dx,y=player.y+dy;if(walls.has(x+','+y))return;player={x,y};steps++;const i=keys.findIndex(k=>k[0]===x&&k[1]===y);if(i>=0){keys.splice(i,1);$('message').textContent='You found a key! '+(3-keys.length)+'/3 collected.'}if(x===9&&y===9&&keys.length===0){finish(true);return}if(x===9&&y===9&&keys.length)$('message').textContent='The exit is locked! Find '+keys.length+' more key(s).';enemyTurn();draw();update()}
+function reset(){player={x:1,y:1};enemy={x:9,y:8};keys=[[9,1],[2,9],[9,6]];hidden=false;playing=true;won=false;steps=0;$('message').textContent='Find all 3 keys and escape Dillu Man!';draw();update()}
+$('restart').addEventListener('click',reset);$('hide').addEventListener('click',()=>{if(!playing)return;hidden=!hidden;$('message').textContent=hidden?'You are hiding. Dillu Man cannot see you.':'You came out of hiding.';draw();update()});$('interact').addEventListener('click',()=>{if(!playing)return;if(player.x===9&&player.y===9&&keys.length===0)finish(true);else $('message').textContent='Search the rooms for keys, then head to the exit.'});document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>move(...b.dataset.m.split(',').map(Number))));window.addEventListener('keydown',e=>{const d={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};if(d[e.key]){e.preventDefault();move(...d[e.key])}if(e.key.toLowerCase()==='h')$('hide').click()});reset();
+})();
+</script></body></html>
